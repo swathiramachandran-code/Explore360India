@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Welcome & Sign In - Explore360 India</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Firebase Web SDK Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+</head>
+<body class="auth-gradient-bg">
+
+  <!-- Loading Animation overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- SCREEN 1: Welcome & Splash Screen (Anti-Gravity Theme) -->
+  <div class="splash-container" id="splashScreen">
+    <!-- Drifting zero gravity background images -->
+    <div class="floating-bg-wrap">
+      <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80" alt="Drifting Beach" class="drifting-image">
+      <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80" alt="Drifting Mountain" class="drifting-image">
+      <img src="https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=400&q=80" alt="Drifting Hot Air Balloon" class="drifting-image">
+      <img src="https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=400&q=80" alt="Drifting Taj Mahal" class="drifting-image">
+      <img src="https://images.unsplash.com/photo-1593693397690-362cb9666fc2?auto=format&fit=crop&w=400&q=80" alt="Drifting Houseboat" class="drifting-image">
+    </div>
+
+    <!-- Floating Welcome Header -->
+    <h1 class="welcome-header-floating">Welcome to Wanderlust</h1>
+
+    <!-- Burst pop travel quote -->
+    <div class="quote-bubble">
+      "Jobs fill your pockets, but adventures fill your soul."
+    </div>
+  </div>
+
+  <!-- SCREEN 2: Login & Signup Dashboard (Floating Glassmorphism) -->
+  <div class="auth-dashboard-container" id="authDashboard">
+    <!-- Glassmorphic Form Card -->
+    <div class="glass-auth-card">
+      <div class="auth-header">
+        <div class="logo">
+          <i class="fa-solid fa-compass"></i>
+        </div>
+        <h2 id="cardTitle">Welcome Back</h2>
+        <p id="cardSubtitle">Sign in to plan your next Indian adventure</p>
+      </div>
+
+      <form id="authForm" novalidate>
+        <!-- Full Name (Collapsible Sign Up field) -->
+        <div class="floating-input-group collapsible hidden" id="nameGroup">
+          <label for="fullName">Full Name</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-address-card"></i>
+            <input type="text" id="fullName" placeholder="Enter your full name">
+          </div>
+          <div class="auth-error" id="fullNameError">Full name is required.</div>
+        </div>
+
+        <!-- Email ID -->
+        <div class="floating-input-group">
+          <label for="email">Email Address</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-envelope"></i>
+            <input type="email" id="email" placeholder="Enter your email address" required>
+          </div>
+          <div class="auth-error" id="emailError">Please enter a valid email address.</div>
+        </div>
+
+        <!-- Password -->
+        <div class="floating-input-group">
+          <label for="password">Password</label>
+          <div class="input-wrapper">
+            <i class="fa-solid fa-lock"></i>
+            <input type="password" id="password" placeholder="Enter your password" required minlength="6">
+          </div>
+          <div class="auth-error" id="passwordError">Password must be at least 6 characters.</div>
+        </div>
+
+        <div id="generalError" class="auth-error" style="margin-bottom: 16px; text-align: center;"></div>
+
+        <!-- Start Exploring Button -->
+        <button type="submit" class="btn btn-primary auth-btn auth-btn-interactive" id="submitBtn">
+          Start Exploring <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+
+      <!-- Toggle State Switch -->
+      <div class="auth-footer" id="formToggleFooter">
+        Don't have an account? <span class="state-toggle-link" id="toggleStateLink">Sign Up</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Include Firebase Config & API Adapter -->
+  <script src="firebase-config.js"></script>
+  <script src="api.js"></script>
+
+  <script>
+    // State Management
+    let authMode = 'signin';
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    // DOM Elements
+    const splashScreen = document.getElementById('splashScreen');
+    const authDashboard = document.getElementById('authDashboard');
+    
+    const cardTitle = document.getElementById('cardTitle');
+    const cardSubtitle = document.getElementById('cardSubtitle');
+    const toggleStateLink = document.getElementById('toggleStateLink');
+
+    const authForm = document.getElementById('authForm');
+    const fullName = document.getElementById('fullName');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+
+    const nameGroup = document.getElementById('nameGroup');
+    const generalError = document.getElementById('generalError');
+    const submitBtn = document.getElementById('submitBtn');
+    const formToggleFooter = document.getElementById('formToggleFooter');
+
+    // Theme Management
+    function initTheme() {
+      const savedTheme = localStorage.getItem('theme');
+      if (savedTheme === 'dark') {
+        document.body.classList.add('dark-theme');
+      } else {
+        document.body.classList.remove('dark-theme');
+      }
+    }
+    initTheme();
+
+    // Loader Hide
+    window.addEventListener('load', () => {
+      const loader = document.getElementById('loadingOverlay');
+      setTimeout(() => {
+        if (loader) loader.classList.add('hidden');
+      }, 500);
+    });
+
+    // Auto-Redirect from Splash (Screen 1) to Login Dashboard (Screen 2) after 3.5 seconds
+    setTimeout(() => {
+      if (splashScreen) splashScreen.classList.add('hidden');
+      if (authDashboard) authDashboard.classList.add('visible');
+    }, 3500);
+
+    // Parse URL parameter to check if starting in Sign Up mode
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('mode') === 'signup') {
+      toggleMode('signup');
+    }
+
+    // Toggle Sign In vs Sign Up states
+    function toggleMode(mode) {
+      if (mode) {
+        authMode = mode;
+      } else {
+        authMode = (authMode === 'signin') ? 'signup' : 'signin';
+      }
+
+      document.querySelectorAll('.auth-error').forEach(err => err.style.display = 'none');
+      generalError.style.display = 'none';
+
+      if (authMode === 'signup') {
+        cardTitle.innerText = "Create Account";
+        cardSubtitle.innerText = "Join the community and explore India today";
+        nameGroup.classList.remove('hidden');
+        submitBtn.innerHTML = `Create Account <i class="fa-solid fa-user-plus"></i>`;
+        formToggleFooter.innerHTML = `Already have an account? <span class="state-toggle-link" id="toggleStateLink">Sign In</span>`;
+      } else {
+        cardTitle.innerText = "Welcome Back";
+        cardSubtitle.innerText = "Sign in to plan your next Indian adventure";
+        nameGroup.classList.add('hidden');
+        submitBtn.innerHTML = `Start Exploring <i class="fa-solid fa-arrow-right"></i>`;
+        formToggleFooter.innerHTML = `Don't have an account? <span class="state-toggle-link" id="toggleStateLink">Sign Up</span>`;
+      }
+
+      document.getElementById('toggleStateLink').addEventListener('click', () => toggleMode());
+    }
+
+    toggleStateLink.addEventListener('click', () => toggleMode());
+
+    // Submit actions (Firebase Email & Password Authentication)
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      document.querySelectorAll('.auth-error').forEach(err => err.style.display = 'none');
+      generalError.style.display = 'none';
+
+      let isValid = true;
+
+      if (authMode === 'signup' && !fullName.value.trim()) {
+        document.getElementById('fullNameError').style.display = 'block';
+        isValid = false;
+      }
+
+      if (!emailRegex.test(email.value.trim())) {
+        document.getElementById('emailError').style.display = 'block';
+        isValid = false;
+      }
+
+      if (!password.value || password.value.length < 6) {
+        document.getElementById('passwordError').style.display = 'block';
+        isValid = false;
+      }
+
+      if (!isValid) return;
+
+      const emailVal = email.value.trim().toLowerCase();
+      const passwordVal = password.value;
+      const fullNameVal = fullName.value.trim() || emailVal.split('@')[0];
+
+      // Disable button while processing
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Authenticating...`;
+
+      let res;
+      if (authMode === 'signup') {
+        res = await signUpWithFirebaseEmailPassword(emailVal, passwordVal, fullNameVal);
+      } else {
+        res = await signInWithFirebaseEmailPassword(emailVal, passwordVal);
+      }
+
+      if (res.success) {
+        const userObj = {
+          fullName: res.user.displayName || fullNameVal,
+          email: res.user.email,
+          avatar: `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(res.user.email)}`
+        };
+
+        if (window.Api) {
+          try {
+            await Api.firebaseLogin(res.idToken, userObj);
+          } catch (apiErr) {
+            console.warn('[API Warning] Backend login adapter notice:', apiErr.message);
+          }
+        }
+
+        localStorage.setItem('currentUser', JSON.stringify(userObj));
+        window.location.href = 'index.html';
+      } else {
+        generalError.innerText = res.message || "Authentication failed. Please check your details and try again.";
+        generalError.style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = authMode === 'signup' ? `Create Account <i class="fa-solid fa-user-plus"></i>` : `Start Exploring <i class="fa-solid fa-arrow-right"></i>`;
+      }
+    });
+  </script>
+</body>
+</html>

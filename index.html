@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explore360 India - Premium Travel Guide</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Firebase Web SDK Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script>
+    // Quick session check to prevent unauthenticated content flash
+    if (!localStorage.getItem('currentUser')) {
+      document.documentElement.classList.add('auth-locked-loading');
+    }
+  </script>
+  <style>
+    /* Immediate hiding rules to prevent layout flashing before full script loads */
+    .auth-locked-loading header,
+    .auth-locked-loading #heroSection,
+    .auth-locked-loading .explore-section,
+    .auth-locked-loading footer {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Welcome Popup Overlay (Displayed if user is not authenticated) -->
+  <div class="welcome-popup-overlay hidden" id="welcomePopup">
+    <div class="glass-card welcome-popup-card">
+      <div class="welcome-popup-logo">
+        <i class="fa-solid fa-compass"></i>
+      </div>
+      <h2 class="welcome-popup-title">Explore360 India</h2>
+      <p class="welcome-popup-text">Welcome to Explore360 India – Discover the Soul of India.</p>
+      <div class="welcome-popup-btns">
+        <button class="btn btn-primary" onclick="window.location.href='login.html'">Login</button>
+        <button class="btn btn-secondary" onclick="window.location.href='login.html?mode=signup'">Sign Up</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Animation overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Background decorative blur circles -->
+  <div class="bg-circles">
+    <div class="circle circle-1"></div>
+    <div class="circle circle-2"></div>
+  </div>
+
+  <!-- Sticky Glass Header Navigation -->
+  <header>
+    <div class="container navbar">
+      <div class="logo" id="navLogo">
+        <i class="fa-solid fa-compass"></i> Explore360 India
+      </div>
+      <ul class="nav-links">
+        <li class="nav-item active" id="navHome">Home</li>
+      </ul>
+      <div class="nav-actions">
+        <!-- Heart (❤️) Favorites Icon (only visible when logged in) -->
+        <button class="theme-toggle-btn" id="navFavBtn" onclick="window.location.href='likes.html'" aria-label="Favorites" style="display: none;">
+          <i class="fa-solid fa-heart" style="color: #f43f5e;"></i>
+        </button>
+        <!-- Light/Dark Toggle -->
+        <button class="theme-toggle-btn" id="themeToggleBtn" aria-label="Toggle Theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+        <!-- Dynamic User Auth Icon / Action Buttons -->
+        <div id="navAuthActions">
+          <button class="btn btn-secondary btn-sm" onclick="window.location.href='login.html'">Login</button>
+          <button class="btn btn-primary btn-sm" onclick="window.location.href='login.html?mode=signup'" style="margin-left: 8px;">Sign Up</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner and Global Search -->
+  <section class="hero" id="heroSection">
+    <div class="container hero-content">
+      <h1>Discover the Soul of India</h1>
+      <p>Explore majestic forts, tranquil backwaters, serene hill stations, and vibrant cultures. Plan your custom journey across India's beautiful states.</p>
+      
+      <!-- Global Search -->
+      <div class="search-container">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="globalSearchInput" placeholder="Search states, districts, or tourist places...">
+          <button id="searchClearBtn" style="display:none; background:transparent; border:none; color:var(--text-secondary); margin-right:12px; font-size:16px; padding:0; box-shadow:none;"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" id="searchSubmitBtn">Search</button>
+        </div>
+        <!-- Live search result dropdown -->
+        <div class="search-results" id="searchResults"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Exploration Content Area -->
+  <main class="container explore-section">
+    
+    <!-- Dynamic Breadcrumb Navigation Trail -->
+    <div class="breadcrumbs" id="breadcrumbs" style="display: none;">
+      <!-- Populated dynamically via JS -->
+    </div>
+
+    <!-- Explorer Grid View Container -->
+    <div id="explorerContainer">
+      <div class="section-header">
+        <h2 id="sectionTitle">Explore Indian States</h2>
+      </div>
+      
+      <div class="cards-grid" id="cardsGrid">
+        <!-- Dynamically populated cards -->
+      </div>
+    </div>
+
+    <!-- Tourist Place Details View Container (Hidden by Default) -->
+    <div class="detail-view" id="detailView">
+      
+      <!-- Hero Top Banner -->
+      <div class="detail-hero">
+        <img class="detail-hero-img" id="detailHeroImg" src="" alt="Place Detail Image">
+        <div class="detail-hero-overlay">
+          <div class="detail-hero-info">
+            <h2 id="detailPlaceName">Place Name</h2>
+            <div class="detail-meta-tags">
+              <span class="meta-tag"><i class="fa-solid fa-star"></i> <span id="detailRating">4.8</span></span>
+              <span class="meta-tag"><i class="fa-solid fa-location-dot"></i> <span id="detailLocationHeader">Alappuzha, Kerala</span></span>
+              <span class="meta-tag"><i class="fa-solid fa-compass"></i> <span id="detailBestTime">Nov - Feb</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Layout Details split -->
+      <div class="detail-layout">
+        
+        <!-- Left Side: Core Content Details -->
+        <div class="glass-card detail-main-card">
+          <h3 class="detail-title">About the Place</h3>
+          <p class="detail-desc" id="detailDescription">Detailed description of the destination will go here.</p>
+
+          <!-- Core details highlights cards -->
+          <div class="detail-highlights">
+            <div class="highlight-box">
+              <i class="fa-solid fa-clock"></i>
+              <div class="highlight-text">
+                <h5>Opening & Closing Hours</h5>
+                <p id="detailHours">09:00 AM - 06:00 PM</p>
+              </div>
+            </div>
+            <div class="highlight-box">
+              <i class="fa-solid fa-ticket"></i>
+              <div class="highlight-text">
+                <h5>Entry Ticket Fee</h5>
+                <p id="detailEntryFee">Free Entry</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Things to Do Section -->
+          <div class="info-grid-section">
+            <h4>Things to Do</h4>
+            <ul class="list-items" id="detailThingsToDo">
+              <!-- Dynamically populated -->
+            </ul>
+          </div>
+
+          <!-- Travel Tips Section -->
+          <div class="info-grid-section" style="border-top: 1px solid var(--card-border); padding-top: 24px;">
+            <h4>Travel Tips & Advice</h4>
+            <ul class="list-items tips" id="detailTravelTips">
+              <!-- Dynamically populated -->
+            </ul>
+          </div>
+
+          <!-- Nearby Accommodations -->
+          <div class="info-grid-section" style="border-top: 1px solid var(--card-border); padding-top: 24px;">
+            <h4>Nearby Accommodations</h4>
+            <div class="places-tab-content" id="detailHotels">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Nearby Dining options -->
+          <div class="info-grid-section" style="border-top: 1px solid var(--card-border); padding-top: 24px;">
+            <h4>Nearby Restaurants & Dining</h4>
+            <div class="places-tab-content" id="detailRestaurants">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side Sidebar Sticky Action Card -->
+        <div class="glass-card detail-sidebar-card">
+          <h3 style="font-size: 18px; border-bottom: 1px solid var(--card-border); padding-bottom: 12px;">Quick Information</h3>
+          
+          <div class="quick-detail-row">
+            <div class="quick-detail-label">
+              <i class="fa-solid fa-location-arrow"></i>
+              <span>Address Location</span>
+            </div>
+            <div class="quick-detail-val" id="detailFullLocation" style="font-size: 12px; text-align: right; max-width: 150px;">-</div>
+          </div>
+
+          <div class="quick-detail-row">
+            <div class="quick-detail-label">
+              <i class="fa-solid fa-calendar-days"></i>
+              <span>Best Visit Season</span>
+            </div>
+            <div class="quick-detail-val" id="detailBestTimeSidebar">-</div>
+          </div>
+
+          <div class="quick-detail-row">
+            <div class="quick-detail-label">
+              <i class="fa-solid fa-star" style="color: #fbbf24;"></i>
+              <span>User Rating</span>
+            </div>
+            <div class="quick-detail-val"><span id="detailRatingSidebar">0.0</span> / 5</div>
+          </div>
+
+          <div class="detail-actions">
+            <!-- Add to Favorites button -->
+            <button class="btn btn-secondary btn-fav" id="addToFavBtn">
+              <i class="fa-solid fa-heart"></i> <span id="favBtnText">Add to Favorites</span>
+            </button>
+            <!-- Google Maps Button -->
+            <a id="detailGoogleMapsBtn" href="" target="_blank" class="btn btn-primary" style="text-align: center;">
+              <i class="fa-solid fa-map-location-dot"></i> Get Directions
+            </a>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Footer Section -->
+  <footer>
+    <div class="container footer-content">
+      <div class="logo">
+        <i class="fa-solid fa-compass"></i> Explore360 India
+      </div>
+      <ul class="footer-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="profile.html">Profile</a></li>
+      </ul>
+      <p>&copy; 2026 Explore360 India. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- Project Javascript Scripts -->
+  <script src="firebase-config.js"></script>
+  <script src="api.js"></script>
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
